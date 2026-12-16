@@ -1,47 +1,23 @@
-name: Deploy to EC2 (wyłączony)
+name: Deploy (szkielet)
 
-# Serwer EC2 już nie istnieje (konto AWS zlikwidowane). Automatyczny deploy przy pushu wyłączony,
-# zostanie zastąpiony nowym workflow — patrz docs/reaktywacja-ovh.md.
+# Szkielet wdrożenia na VPS — dopinany w etapie 2 (sekrety SSH w GitHub Secrets, nie w repo).
+# Docelowo: ssh na użytkownika deploy → docker compose pull → up -d (migracje przy starcie) → smoke test HTTPS.
 on:
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Tag obrazów do wdrożenia (latest albo sha-<pełny commit>)"
+        required: true
+        default: latest
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout repo
-      uses: actions/checkout@v3
-
-    - name: Deploy to EC2 via SSH
-      uses: appleboy/ssh-action@v0.1.10
-      with:
-        host: ${{ secrets.EC2_HOST }}
-        username: ec2-user
-        key: ${{ secrets.EC2_SSH_KEY }}
-        script: |
-          set -euo pipefail
-          cd /home/ec2-user/grill-ekstraklasa
-          git fetch origin main
-          git reset --hard origin/main
-          git clean -fd
-
-          # --- BACKEND ---
-          cd backend
-          source venv/bin/activate
-          pip install -r requirements.txt
-          python manage.py migrate
-          python manage.py collectstatic --noinput
-          sudo systemctl restart grill_ekstraklasa
-
-          # --- FRONTEND ---
-          cd ../frontend
-          export NODE_BIN="/home/ec2-user/.nvm/versions/node/v18.20.7/bin"
-          if [ ! -x "$NODE_BIN/node" ]; then
-            echo "Node binary not found at $NODE_BIN/node" >&2
-            exit 1
-          fi
-          export PATH="$NODE_BIN:$PATH"
-          npm install
-          npm run build
-          sudo systemctl restart grill-frontend
+      - name: Wdrożenie jeszcze niepodpięte
+        run: |
+          echo "Tag do wdrożenia: ${{ inputs.image_tag }}"
+          echo "Deploy na VPS zostanie dodany w etapie 2 (instrukcja: deploy/README.md)."
