@@ -214,9 +214,9 @@ class PlayerMediaInline(admin.TabularInline):
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
     form = PlayerAdminForm
-    list_display = ("name", "position", "club", "average_rating")
+    list_display = ("name", "position", "club", "is_active", "average_rating")
     search_fields = ("name", "club__name", "nationality")
-    list_filter = ("position", "club")
+    list_filter = ("is_active", "position", "club")
     inlines = [PlayerMediaInline]
     
     fieldsets = (

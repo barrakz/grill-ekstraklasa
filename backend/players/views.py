@@ -75,6 +75,9 @@ class PlayerViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related("club")
+        # Lista pokazuje tylko aktualne kadry (?include_inactive=1 — wszyscy); profil nieaktywnego działa dalej.
+        if self.action == "list" and self.request.query_params.get("include_inactive") != "1":
+            queryset = queryset.filter(is_active=True)
         # If filtering by club, order by position in the sequence: GK, DF, MF, FW
         if "club" in self.request.query_params:
             position_order = Case(

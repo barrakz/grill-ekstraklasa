@@ -57,6 +57,9 @@ class Player(models.Model):
     gif_urls = models.JSONField(null=True, blank=True, default=list)  # List of GIF URLs to display
     average_rating = models.FloatField(default=0)  # Przechowuje średnią ocen
     total_ratings = models.IntegerField(default=0)  # Przechowuje liczbę ocen
+    # Zawodnik w aktualnej kadrze klubu. Odchodzący (import_players) dostają False zamiast usunięcia,
+    # żeby zostały ich oceny i komentarze; znikają z listy piłkarzy, profil nadal działa.
+    is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
 

@@ -24,8 +24,12 @@ python manage.py import_players widzew
 
 - Automatically processes all JSON files in the 'data' directory (or a specific file if provided)
 - Creates clubs if they don't exist in the database
-- Skips players that already exist (checking only by name)
-- Removes players from the database that aren't in the JSON files
+- Updates existing players (same name in the same club): position, nationality, reactivates them
+- Moves a player with the same name from another club (transfer) instead of creating a duplicate
+- **Never deletes**: players of an imported club missing from its file get `is_active=False`
+  (hidden from the players list, profile, ratings and comments stay)
+- Idempotent: running the same file twice changes nothing
+- `--dry-run` shows the changes and rolls them back; `--data-dir` reads files from another directory
 
 ## File Naming Conventions
 
@@ -52,9 +56,9 @@ Each JSON file should contain an array of player objects with the following fiel
 
 1. Clubs are automatically created if they don't exist in the database
 2. Players are identified by their name and club
-3. If a player already exists in the database, they are skipped
-4. New players are created if they don't exist
-5. Players in the database but not in the JSON files are automatically deleted
+3. If a player already exists in the database, their position/nationality are updated and they are reactivated
+4. New players are created if they don't exist (or moved from another club when the name matches exactly one player)
+5. Players of an imported club that are not in its JSON file are marked inactive (`is_active=False`), never deleted
 
 ## Examples
 

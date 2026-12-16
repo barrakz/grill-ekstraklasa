@@ -1,189 +1,148 @@
+import glob
 import json
 import os
-from django.core.management.base import BaseCommand
-from players.models import Player
-from clubs.models import Club
+
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.utils import timezone
-import glob
+
+from clubs.models import Club
+from players.models import Player
+
+DEFAULT_DATA_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "data"
+)
+VALID_POSITIONS = {code for code, _ in Player.POSITION_CHOICES}
+
+
+class DryRunRollback(Exception):
+    pass
+
 
 class Command(BaseCommand):
     """
-    Import players from JSON files into the database.
-    
-    This simplified script automatically:
-    - Processes all JSON files in the data directory
-    - Creates clubs if they don't exist in the database
-    - Skips players that already exist (checking only by name)
-    - Removes players from the database that aren't in the JSON files
-    
-    ## Basic Usage:
-    ```
-    python manage.py import_players
-    ```
-    
-    ## With specific file:
-    ```
-    python manage.py import_players widzew.json
-    ```
-    
-    ### Running in Docker:
-    ```
-    docker exec -it grill-backend python manage.py import_players
-    ```
+    Synchronizacja kadr z plików JSON (format: README.md obok).
+
+    Idempotentna i bez kasowania:
+    - brakujące kluby i zawodników tworzy,
+    - istniejących (ta sama nazwa w tym samym klubie) aktualizuje (pozycja, narodowość) i aktywuje,
+    - zawodnika o tej samej nazwie z innego klubu przenosi (transfer) — zostają mu oceny i komentarze,
+    - zawodników klubu, których nie ma w pliku, oznacza jako nieaktywnych (is_active=False).
+
+    python manage.py import_players                 # wszystkie pliki z data/
+    python manage.py import_players widzew          # jeden plik (data/widzew.json albo pełna ścieżka)
+    python manage.py import_players --dry-run       # tylko raport, bez zmian w bazie
     """
-    
-    help = 'Import players from JSON files, skip existing players, and remove missing ones'
-    
+
+    help = "Synchronizuj kadry z plików JSON: tworzy i aktualizuje zawodników, odchodzących oznacza jako nieaktywnych"
+
     def add_arguments(self, parser):
-        parser.add_argument('filename', nargs='?', type=str, help='Optional JSON filename to import')
-    
-    @transaction.atomic
-    def handle(self, *args, **options):        # Define base directory for JSON files
-        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
-        data_dir = os.path.join(base_dir, 'data')
-        
-        # Get JSON files to process
-        json_files = []
-        filename = options.get('filename')
-        
+        parser.add_argument("filename", nargs="?", type=str, help="Plik JSON (nazwa w katalogu danych albo ścieżka)")
+        parser.add_argument("--data-dir", default=DEFAULT_DATA_DIR, help="Katalog z plikami JSON")
+        parser.add_argument("--dry-run", action="store_true", help="Pokaż zmiany i wycofaj transakcję")
+
+    def handle(self, *args, **options):
+        json_files = self._resolve_files(options["filename"], options["data_dir"])
+        self.stats = {"clubs_created": 0, "created": 0, "updated": 0, "unchanged": 0,
+                      "transferred": 0, "reactivated": 0, "deactivated": 0}
+        try:
+            with transaction.atomic():
+                for json_file in json_files:
+                    self._import_file(json_file)
+                if options["dry_run"]:
+                    raise DryRunRollback
+        except DryRunRollback:
+            self.stdout.write(self.style.WARNING("DRY RUN: zmiany wycofane"))
+
+        summary = ", ".join(f"{k}: {v}" for k, v in self.stats.items())
+        self.stdout.write(self.style.SUCCESS(f"Podsumowanie ({len(json_files)} plików): {summary}"))
+
+    def _resolve_files(self, filename, data_dir):
         if filename:
-            # Process specific file
-            # Check if the filename has .json extension
-            if not filename.endswith('.json'):
-                filename = f"{filename}.json"
-                
-            # First check if the file exists with the direct name
-            specific_file = os.path.join(data_dir, filename)
-            if os.path.exists(specific_file):
-                json_files = [specific_file]
-                self.stdout.write(self.style.SUCCESS(f'Using specific file: {specific_file}'))
+            candidates = [filename, os.path.join(data_dir, filename)]
+            if not filename.endswith(".json"):
+                candidates += [f"{c}.json" for c in candidates]
+            for candidate in candidates:
+                if os.path.isfile(candidate):
+                    return [candidate]
+            raise CommandError(f"Nie znaleziono pliku: {filename} (katalog: {data_dir})")
+        files = sorted(glob.glob(os.path.join(data_dir, "*.json")))
+        if not files:
+            raise CommandError(f"Brak plików JSON w {data_dir}")
+        return files
+
+    def _load(self, json_file):
+        try:
+            with open(json_file, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except json.JSONDecodeError as exc:
+            raise CommandError(f"Niepoprawny JSON w {json_file}: {exc}") from exc
+        if not isinstance(data, list):
+            raise CommandError(f"{json_file}: oczekiwana lista zawodników")
+        return data
+
+    def _get_club(self, name):
+        club = Club.objects.filter(name__iexact=name).first()
+        if club:
+            return club
+        club = Club.objects.create(name=name, city=name.split(" ")[-1])
+        self.stats["clubs_created"] += 1
+        self.stdout.write(f"+ klub: {name}")
+        return club
+
+    def _import_file(self, json_file):
+        self.stdout.write(self.style.MIGRATE_HEADING(f"Plik: {os.path.basename(json_file)}"))
+        seen_by_club = {}
+
+        for row in self._load(json_file):
+            name = (row.get("name") or "").strip()
+            club_name = (row.get("club") or "").strip()
+            position = (row.get("position") or "").strip().upper()
+            nationality = (row.get("country") or "").strip()
+            if not name or not club_name:
+                self.stdout.write(self.style.WARNING(f"Pominięto wiersz bez nazwy lub klubu: {row}"))
+                continue
+            if position not in VALID_POSITIONS:
+                raise CommandError(f"{json_file}: {name} ma nieznaną pozycję {position!r} (GK/DF/MF/FW)")
+
+            club = self._get_club(club_name)
+            seen = seen_by_club.setdefault(club.id, set())
+            player = Player.objects.filter(name=name, club=club).order_by("id").first()
+            transferred = False
+
+            if player is None:
+                # Transfer: dokładnie jeden zawodnik o tej nazwie w innym klubie, którego ten import jeszcze nie przypisał.
+                elsewhere = list(Player.objects.filter(name=name).exclude(club=club)[:2])
+                already_seen = any(elsewhere and elsewhere[0].id in ids for ids in seen_by_club.values())
+                if len(elsewhere) == 1 and not already_seen:
+                    player = elsewhere[0]
+                    self.stdout.write(f"~ transfer: {name} ({player.club} -> {club})")
+                    player.club = club
+                    transferred = True
+                    self.stats["transferred"] += 1
+
+            if player is None:
+                player = Player.objects.create(name=name, club=club, position=position, nationality=nationality)
+                self.stats["created"] += 1
+                self.stdout.write(f"+ {name} ({club})")
             else:
-                self.stdout.write(self.style.ERROR(f'File not found: {specific_file}'))
-                return
-        else:
-            # Process all JSON files in data directory
-            json_pattern = os.path.join(data_dir, '*.json')
-            json_files = glob.glob(json_pattern)
-            self.stdout.write(self.style.SUCCESS(f'Found {len(json_files)} JSON files to process'))
-        
-        if not json_files:
-            self.stdout.write(self.style.ERROR('No JSON files found in the data directory'))
-            return
-        
-        # Process all files
-        total_players_created = 0
-        total_players_skipped = 0
-        total_players_removed = 0
-        total_clubs_created = 0
-        
-        # Get all existing clubs from the database
-        existing_clubs = {club.name.lower(): club for club in Club.objects.all()}
-        self.stdout.write(self.style.SUCCESS(f'Found {len(existing_clubs)} clubs in the database'))
-        
-        # Track processed players to handle removal
-        all_processed_players = set()
-        processed_clubs = set()
-        
-        for json_file in json_files:
-            self.stdout.write(self.style.SUCCESS(f'Processing file: {json_file}'))
-            file_players_created = 0
-            file_players_skipped = 0
-            file_clubs_created = 0
-            
-            try:
-                with open(json_file, 'r', encoding='utf-8') as file:
-                    players_data = json.load(file)
-                    
-                self.stdout.write(self.style.SUCCESS(f'Found {len(players_data)} players in the file'))
-                
-                # Process each player in the file
-                for player_data in players_data:
-                    club_name = player_data.get('club')
-                    if not club_name:
-                        self.stdout.write(self.style.WARNING(f"Skipping player {player_data.get('name')} - no club specified"))
-                        continue
-                    
-                    # Check if the club exists in the database, if not, create it
-                    club = existing_clubs.get(club_name.lower())
-                    if not club:
-                        # Create the club if it doesn't exist
-                        club = Club(
-                            name=club_name,
-                            city=club_name.split(' ')[-1]  # Use last word as city name (simplified approach)
-                        )
-                        club.save()
-                        self.stdout.write(self.style.SUCCESS(f"Created new club: {club_name}"))
-                        
-                        # Update existing_clubs dictionary with the new club
-                        existing_clubs[club_name.lower()] = club
-                        file_clubs_created += 1
-                    
-                    processed_clubs.add(club.id)
-                    
-                    # Check if player already exists (by name only)
-                    player_name = player_data.get('name')
-                    existing_player = Player.objects.filter(name=player_name, club=club).first()
-                    
-                    if existing_player:
-                        # Skip existing player
-                        self.stdout.write(self.style.SUCCESS(f"Skipping existing player: {existing_player}"))
-                        file_players_skipped += 1
-                        all_processed_players.add(existing_player.id)
-                    else:
-                        # Create new player
-                        player = Player(
-                            name=player_name,
-                            position=player_data.get('position'),
-                            club=club,
-                            nationality=player_data.get('country')
-                        )
-                        player.save()
-                        all_processed_players.add(player.id)
-                        file_players_created += 1
-                        self.stdout.write(self.style.SUCCESS(f"Created player: {player}"))
-                
-                # Show file summary
-                file_summary = f'File {os.path.basename(json_file)}: '
-                file_summary += f'Created clubs: {file_clubs_created}, '
-                file_summary += f'Created players: {file_players_created}, '
-                file_summary += f'Skipped players: {file_players_skipped}'
-                self.stdout.write(self.style.SUCCESS(file_summary))
-                
-                # Update totals
-                total_players_created += file_players_created
-                total_players_skipped += file_players_skipped
-                total_clubs_created += file_clubs_created
-                
-            except FileNotFoundError:
-                self.stdout.write(self.style.ERROR(f'File not found: {json_file}'))
-            except json.JSONDecodeError:
-                self.stdout.write(self.style.ERROR(f'Invalid JSON format in {json_file}'))
-            except Exception as e:
-                self.stdout.write(self.style.ERROR(f'Error processing {json_file}: {str(e)}'))
-        
-        # Remove players that aren't in the JSON files
-        if processed_clubs:
-            for club_id in processed_clubs:
-                club = Club.objects.get(id=club_id)
-                outdated_players = Player.objects.filter(club=club).exclude(id__in=all_processed_players)
-                
-                removed_count = outdated_players.count()
-                player_names = list(outdated_players.values_list('name', flat=True))
-                
-                # Delete the outdated players
-                outdated_players.delete()
-                
-                total_players_removed += removed_count
-                if removed_count > 0:
-                    self.stdout.write(self.style.WARNING(
-                        f"Removed {removed_count} players from {club.name}: {', '.join(player_names)}"
-                    ))
-        
-        # Overall summary
-        summary = f'OVERALL SUMMARY: Processed {len(json_files)} files. '
-        summary += f'Created clubs: {total_clubs_created}, '
-        summary += f'Created players: {total_players_created}, '
-        summary += f'Skipped players: {total_players_skipped}, '
-        summary += f'Removed players: {total_players_removed}'
-        self.stdout.write(self.style.SUCCESS(summary))
+                changed = transferred or player.position != position or not player.is_active
+                if nationality and player.nationality != nationality:
+                    changed = True
+                    player.nationality = nationality
+                if not player.is_active:
+                    self.stats["reactivated"] += 1
+                    self.stdout.write(f"↑ ponownie aktywny: {name}")
+                player.position = position
+                player.is_active = True
+                if changed:
+                    player.save()
+                    self.stats["updated"] += 1
+                else:
+                    self.stats["unchanged"] += 1
+            seen.add(player.id)
+
+        for club_id, ids in seen_by_club.items():
+            leaving = Player.objects.filter(club_id=club_id, is_active=True).exclude(id__in=ids)
+            for player in leaving:
+                self.stdout.write(self.style.WARNING(f"- nieaktywny (spoza kadry): {player.name} ({player.club})"))
+            self.stats["deactivated"] += leaving.update(is_active=False)
