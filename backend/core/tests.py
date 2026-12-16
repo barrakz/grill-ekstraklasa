@@ -36,3 +36,28 @@ class LoginTestCase(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data['is_staff'])
+
+
+class AiCommentRepliesFlagTestCase(APITestCase):
+    """Odpowiedzi AI są wyłączone, dopóki flaga i klucz nie są ustawione."""
+
+    def test_disabled_by_flag_returns_empty_text(self):
+        from unittest import mock
+
+        from django.test import override_settings
+
+        from core import ai
+
+        with override_settings(AI_COMMENT_REPLIES_ENABLED=False, GEMINI_API_KEY="klucz"):
+            with mock.patch("google.genai.Client") as client:
+                self.assertEqual(ai.generate_comment_response("Słabo", "Gracz", "kibic"), "")
+                client.assert_not_called()
+
+    def test_enabled_without_key_returns_empty_text(self):
+        from django.test import override_settings
+
+        from core import ai
+
+        with override_settings(AI_COMMENT_REPLIES_ENABLED=True, GEMINI_API_KEY=""):
+            self.assertFalse(ai.ai_replies_enabled())
+            self.assertEqual(ai.generate_comment_response("Słabo", "Gracz", "kibic"), "")

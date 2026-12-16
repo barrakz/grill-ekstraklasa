@@ -1,56 +1,20 @@
-import os
-import google.generativeai as genai
-from decouple import config
+"""Odpowiedzi AI pod komentarzami (Gemini przez SDK google-genai).
+
+Wyłączone, dopóki AI_COMMENT_REPLIES_ENABLED=True i GEMINI_API_KEY nie są ustawione;
+wtedy zwracamy pusty tekst, a komentarz zapisuje się bez odpowiedzi AI.
+"""
+
 import logging
 from typing import Optional, Sequence
 
+from django.conf import settings
+
 logger = logging.getLogger(__name__)
 
-def get_gemini_model():
-    """Configures and returns the Gemini model."""
-    try:
-        api_key = config('GEMINI_API_KEY', default=os.environ.get('GEMINI_API_KEY'))
-        if not api_key:
-            logger.error("GEMINI_API_KEY not found in environment variables.")
-            return None
 
-        genai.configure(api_key=api_key)
-        
-        # Priority list of models to try
-        preferred_models = [
-            'models/gemini-2.5-flash-lite-preview-09-2025',
-            'models/gemini-2.5-flash-preview-09-2025',
-            'models/gemini-2.0-flash-lite-001',
-            'models/gemini-flash-latest',
-        ]
-        
-        available_models = [m.name for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
-        
-        model_name = None
-        for p in preferred_models:
-            if p in available_models:
-                model_name = p
-                break
-        
-        if not model_name:
-            # Fallback to any flash model
-            for m in available_models:
-                if 'flash' in m.lower():
-                    model_name = m
-                    break
-        
-        if not model_name and available_models:
-            model_name = available_models[0]
-            
-        if not model_name:
-            logger.error("No suitable Gemini model found.")
-            return None
+def ai_replies_enabled() -> bool:
+    return bool(settings.AI_COMMENT_REPLIES_ENABLED and settings.GEMINI_API_KEY)
 
-        logger.info(f"Using Gemini model: {model_name}")
-        return genai.GenerativeModel(model_name)
-    except Exception as e:
-        logger.error(f"Error configuring Gemini: {e}")
-        return None
 
 def generate_comment_response(
     user_comment: str,
@@ -60,27 +24,18 @@ def generate_comment_response(
 ) -> str:
     """
     Generates a humorous, ironic response to a user comment on a football player's profile.
-    Tries multiple models if one fails (especially on Quota QuotaExceeded).
+    Tries the configured models in order (GEMINI_MODELS) if one fails, e.g. on quota errors.
     """
-    
-    # Priority list of models to try
-    models_to_try = [
-        'models/gemini-2.5-flash-lite-preview-09-2025',
-        'models/gemini-2.5-flash-preview-09-2025',
-        'models/gemini-2.0-flash-lite-001',
-        'models/gemini-2.0-flash',
-        'models/gemini-flash-latest',
-    ]
-
-    api_key = config('GEMINI_API_KEY', default=os.environ.get('GEMINI_API_KEY'))
-    if not api_key:
-        logger.error("GEMINI_API_KEY not found.")
+    if not ai_replies_enabled():
         return ""
-    
+
     try:
-        genai.configure(api_key=api_key)
-    except Exception as e:
-        logger.error(f"Failed to configure Gemini: {e}")
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    except Exception:
+        logger.exception("Nie udało się skonfigurować klienta Gemini")
         return ""
 
     def _format_recent_comments(comments: Optional[Sequence[str]]) -> str:
@@ -131,45 +86,31 @@ Zasady twarde:
 Twoja odpowiedz (sam tekst, bez naglowkow):
 """.strip()
 
-    import datetime
-    # Ensure logs directory exists
-    os.makedirs('logs', exist_ok=True)
-    log_file = "logs/gemini_responses.log"
-
-    for model_name in models_to_try:
-        print(f"DEBUG: Trying Gemini model: {model_name}")
+    for model_name in settings.GEMINI_MODELS:
         try:
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content(
-                prompt,
-                generation_config={
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
                     # Keep it short and punchy.
-                    "max_output_tokens": 90,
-                    "temperature": 0.7,
-                },
+                    max_output_tokens=90,
+                    temperature=0.7,
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
+                ),
             )
-            text = response.text.strip()
-            
-            print(f"DEBUG: Success with {model_name}. Response: {text}")
-            
-            # Helper to log to file
-            with open(log_file, "a", encoding="utf-8") as f:
-                timestamp = datetime.datetime.now().isoformat()
-                f.write(f"[{timestamp}] MODEL: {model_name}\nPROMPT: {user_comment}\nRESPONSE: {text}\n{'-'*20}\n")
+            text = (response.text or "").strip()
+            if not text:
+                logger.warning("Gemini %s zwrócił pustą odpowiedź", model_name)
+                continue
+            logger.info("Odpowiedź AI z modelu %s", model_name)
 
             # Clean up response
-            if text.startswith("Komentarz AI:") or text.startswith("AI:"): 
+            if text.startswith("Komentarz AI:") or text.startswith("AI:"):
                 text = text.split(":", 1)[1].strip()
             return text
-
         except Exception as e:
-            err_msg = str(e)
-            print(f"DEBUG: Failed with {model_name}: {err_msg}")
-            # Only continue loop if it is likely a temporary/quota error, but here we assume any error -> try next
-            with open(log_file, "a", encoding="utf-8") as f:
-                timestamp = datetime.datetime.now().isoformat()
-                f.write(f"[{timestamp}] MODEL: {model_name} FAILED\nERROR: {err_msg}\n{'-'*20}\n")
+            logger.warning("Gemini %s: błąd %s", model_name, e)
             continue
-    
-    print("DEBUG: All models failed.")
+
+    logger.error("Żaden model Gemini nie odpowiedział")
     return ""
