@@ -1,8 +1,9 @@
-name: Deploy to EC2
+name: Deploy to EC2 (wyłączony)
 
+# Serwer EC2 już nie istnieje (konto AWS zlikwidowane). Automatyczny deploy przy pushu wyłączony,
+# zostanie zastąpiony nowym workflow — patrz docs/reaktywacja-ovh.md.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   deploy:

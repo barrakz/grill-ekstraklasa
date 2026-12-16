@@ -15,7 +15,7 @@ plan i decyzje w `docs/reaktywacja-ovh.md`.
   rozmawia z endpointami `/api/matches/admin/...` i `/api/players/...`. Tu jest tylko Django admin (`/admin/`).
 - `docker-compose.yml` — tylko dev (backend `runserver` + Postgres). Produkcja była na EC2: gunicorn i `next start`
   pod systemd, Nginx (`/api`, `/admin`, `/sitemap.xml` → backend, reszta → frontend).
-- `.github/workflows/deploy.yml` — stary deploy na EC2 przez SSH, **martwy** (sekrety i serwer nie istnieją).
+- `.github/workflows/deploy.yml` — stary deploy na EC2 przez SSH, **wyłączony** (tylko ręczny trigger; serwer nie istnieje).
 
 ## Komendy
 

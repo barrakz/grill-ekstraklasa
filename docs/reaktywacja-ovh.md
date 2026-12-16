@@ -43,7 +43,7 @@ konfiguracja VPS i pierwsze wdrożenie ~pół dnia, aktualizacje bezpieczeństwa
 4. **Produkcyjny obraz backendu:** gunicorn zamiast `runserver`, użytkownik bez roota, `collectstatic` w buildzie.
 5. **Obraz frontendu:** `next build` w obrazie, `next start` jako użytkownik bez roota, system plików tylko do odczytu.
 6. Brakująca migracja `matches` (`Fixture.status` choices) — osobny commit.
-7. Martwy workflow EC2 zastąpić nowym (sekcja 4).
+7. Stary workflow EC2 (już bez triggera na push) zastąpić nowym (sekcja 4).
 
 ## 4. Proponowany kształt wdrożenia
 
