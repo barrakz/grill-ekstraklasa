@@ -444,14 +444,14 @@ class PlayerViewSet(viewsets.ModelViewSet):
         # Optionally delete the file from storage
         from django.core.files.storage import default_storage
         try:
-            # Extract path from URL
-            if gif_url.startswith('http'):
-                # For S3 URLs, extract the path after the bucket URL
-                from urllib.parse import urlparse
-                parsed = urlparse(gif_url)
-                path = parsed.path.lstrip('/')
-            else:
-                path = gif_url
+            # Extract storage path from URL (/media/players/gifs/x.gif -> players/gifs/x.gif)
+            from urllib.parse import urlparse
+            from django.conf import settings
+            path = urlparse(gif_url).path
+            media_prefix = urlparse(settings.MEDIA_URL).path
+            if media_prefix and path.startswith(media_prefix):
+                path = path[len(media_prefix):]
+            path = path.lstrip('/')
             
             if default_storage.exists(path):
                 default_storage.delete(path)

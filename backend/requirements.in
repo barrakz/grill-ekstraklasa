@@ -1,0 +1,13 @@
+# Zależności bezpośrednie backendu. Piny z zależnościami przechodnimi są w requirements.txt:
+#   uv pip compile requirements.in -o requirements.txt --python-version 3.12
+Django>=5.2,<5.3
+djangorestframework
+django-cors-headers
+django-filter
+drf-yasg
+gunicorn
+whitenoise
+Pillow
+psycopg[binary]
+python-decouple
+google-genai
