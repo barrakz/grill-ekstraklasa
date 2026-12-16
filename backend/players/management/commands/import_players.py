@@ -1,6 +1,7 @@
 import glob
 import json
 import os
+import sys
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -31,6 +32,7 @@ class Command(BaseCommand):
     python manage.py import_players                 # wszystkie pliki z data/
     python manage.py import_players widzew          # jeden plik (data/widzew.json albo pełna ścieżka)
     python manage.py import_players --dry-run       # tylko raport, bez zmian w bazie
+    python manage.py import_players - < kadra.json  # plik ze standardowego wejścia (np. docker compose exec -T)
     """
 
     help = "Synchronizuj kadry z plików JSON: tworzy i aktualizuje zawodników, odchodzących oznacza jako nieaktywnych"
@@ -57,6 +59,8 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Podsumowanie ({len(json_files)} plików): {summary}"))
 
     def _resolve_files(self, filename, data_dir):
+        if filename == "-":
+            return ["-"]
         if filename:
             candidates = [filename, os.path.join(data_dir, filename)]
             if not filename.endswith(".json"):
@@ -72,8 +76,11 @@ class Command(BaseCommand):
 
     def _load(self, json_file):
         try:
-            with open(json_file, encoding="utf-8") as fh:
-                data = json.load(fh)
+            if json_file == "-":
+                data = json.load(sys.stdin)
+            else:
+                with open(json_file, encoding="utf-8") as fh:
+                    data = json.load(fh)
         except json.JSONDecodeError as exc:
             raise CommandError(f"Niepoprawny JSON w {json_file}: {exc}") from exc
         if not isinstance(data, list):

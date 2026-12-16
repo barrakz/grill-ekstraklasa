@@ -154,6 +154,16 @@ class ImportPlayersCommandTest(APITestCase):
         self.assertTrue(player.is_active)
         self.assertEqual(Rating.objects.filter(player=player).count(), 1)
 
+    def test_import_from_stdin(self):
+        import io
+        import json
+        from unittest import mock
+
+        payload = json.dumps([self._row("Adam Stdin")])
+        with mock.patch("sys.stdin", io.StringIO(payload)):
+            self._import("-")
+        self.assertTrue(Player.objects.filter(name="Adam Stdin", is_active=True).exists())
+
     def test_dry_run_changes_nothing(self):
         clubs_before = Club.objects.count()
         self._write("widzew.json", [self._row("Adam Nowy")])
