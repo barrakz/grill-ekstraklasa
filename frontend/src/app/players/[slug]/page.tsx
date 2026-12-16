@@ -1,3 +1,4 @@
+import { getServerApiBaseUrl, SITE_URL } from '@/app/config';
 import PlayerDetails from '@/app/components/PlayerDetails';
 import type { Metadata } from 'next';
 
@@ -14,7 +15,7 @@ export async function generateMetadata({
   
   // Try to fetch player data for better SEO
   try {
-    const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    const API_BASE_URL = getServerApiBaseUrl();
     const res = await fetch(`${API_BASE_URL}/api/players/${slug}/`, {
       next: { revalidate: 3600 } // Cache for 1 hour
     });
@@ -25,7 +26,7 @@ export async function generateMetadata({
         title: `${player.name} – Profil, oceny i statystyki | Grill Ekstraklasa`,
         description: `Zobacz profil ${player.name}${player.club_name ? ` (${player.club_name})` : ''}. Sprawdź oceny kibiców, komentarze i statystyki piłkarza Ekstraklasy.`,
         alternates: {
-          canonical: `https://grillekstraklasa.pl/players/${slug}/`,
+          canonical: `${SITE_URL}/players/${slug}/`,
         },
         openGraph: {
           title: `${player.name} – Profil piłkarza Ekstraklasy`,
@@ -46,7 +47,7 @@ export async function generateMetadata({
     title: `Profil zawodnika – Oceny i komentarze | Grill Ekstraklasa`,
     description: `Zobacz profil zawodnika z ocenami i komentarzami kibiców. Sprawdź statystyki i rankingi na Grill Ekstraklasa.`,
     alternates: {
-      canonical: `https://grillekstraklasa.pl/players/${slug}/`,
+      canonical: `${SITE_URL}/players/${slug}/`,
     },
     other: {
       'format-detection': 'telephone=no',

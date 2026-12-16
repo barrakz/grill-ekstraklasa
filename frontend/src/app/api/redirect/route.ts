@@ -1,7 +1,8 @@
+import { getServerApiBaseUrl } from '@/app/config';
 import { NextRequest, NextResponse } from 'next/server';
 
 // Bezpośrednio używamy zmiennej środowiskowej zamiast importu z config.ts
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL = getServerApiBaseUrl();
 
 export async function GET(request: NextRequest) {
   const playerId = request.nextUrl.searchParams.get('playerId');

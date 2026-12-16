@@ -1,3 +1,4 @@
+import { getServerApiBaseUrl, SITE_URL } from '@/app/config';
 
 
 import type { Metadata } from 'next';
@@ -8,12 +9,12 @@ export const metadata: Metadata = {
   title: "Wszyscy piłkarze Ekstraklasy – Rankingi i oceny | Grill Ekstraklasa",
   description: "Przeglądaj kompletną listę wszystkich piłkarzy Ekstraklasy z rankingami, ocenami kibiców i komentarzami. Filtruj według klubów i pozycji.",
   alternates: {
-    canonical: "https://grillekstraklasa.pl/players/",
+    canonical: `${SITE_URL}/players/`,
   },
 };
 
 async function getPlayers(clubId?: string) {
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const API_BASE_URL = getServerApiBaseUrl();
   const url = clubId
     ? `${API_BASE_URL}/api/players/?club=${clubId}`
     : `${API_BASE_URL}/api/players/`;
@@ -25,7 +26,7 @@ async function getPlayers(clubId?: string) {
 }
 
 async function getClubs() {
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const API_BASE_URL = getServerApiBaseUrl();
   const res = await fetch(`${API_BASE_URL}/api/clubs/`, { cache: 'no-store' });
   return res.json();
 }

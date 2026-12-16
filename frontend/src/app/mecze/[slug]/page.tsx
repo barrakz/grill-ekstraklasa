@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/app/config';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -100,12 +101,12 @@ export async function generateMetadata({
     title,
     description,
     alternates: {
-      canonical: `https://grillekstraklasa.pl/mecze/${slug}/`,
+      canonical: `${SITE_URL}/mecze/${slug}/`,
     },
     openGraph: {
       title,
       description,
-      url: `https://grillekstraklasa.pl/mecze/${slug}/`,
+      url: `${SITE_URL}/mecze/${slug}/`,
       siteName: 'Grill Ekstraklasa',
       type: 'website',
       locale: 'pl_PL',

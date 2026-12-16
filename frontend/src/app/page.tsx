@@ -1,3 +1,4 @@
+import { getServerApiBaseUrl } from '@/app/config';
 import Link from "next/link";
 import ClubCard from "./components/ClubCard";
 import TopPlayersTable from "./components/TopPlayersTable";
@@ -17,7 +18,7 @@ type Club = {
 import { Comment } from './types/comment';
 
 async function getClubs(): Promise<Club[]> {
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const API_BASE_URL = getServerApiBaseUrl();
   const res = await fetch(`${API_BASE_URL}/api/clubs/`, {
     cache: 'no-store'
   });
@@ -30,7 +31,7 @@ async function getClubs(): Promise<Club[]> {
 }
 
 async function getTopRatedPlayers(limit = 5): Promise<Player[]> {
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const API_BASE_URL = getServerApiBaseUrl();
   const res = await fetch(`${API_BASE_URL}/api/players/top_rated/?limit=${limit}&min_ratings=1`, {
     cache: 'no-store'
   });
@@ -44,7 +45,7 @@ async function getTopRatedPlayers(limit = 5): Promise<Player[]> {
 }
 
 async function getLatestComments(limit = 5): Promise<Comment[]> {
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const API_BASE_URL = getServerApiBaseUrl();
   const res = await fetch(`${API_BASE_URL}/api/comments/latest/?limit=${limit}`, {
     cache: 'no-store'
   });

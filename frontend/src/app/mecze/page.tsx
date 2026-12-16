@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/app/config';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFixtures } from '@/app/services/matches-service';
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   description:
     'Przewidywane składy, oficjalne jedenastki i szybkie noty. Ekstraklasa mecz po meczu.',
   alternates: {
-    canonical: 'https://grillekstraklasa.pl/mecze/',
+    canonical: `${SITE_URL}/mecze/`,
   },
 };
 

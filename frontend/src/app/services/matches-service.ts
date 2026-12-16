@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/app/config';
+import { API_BASE_URL, getServerApiBaseUrl } from '@/app/config';
 import { MatchFixture, MatchFixtureDetail, MatchRatingResponse } from '@/app/types/match';
 
 function normalizeBaseUrl(value: string) {
@@ -10,15 +10,11 @@ function normalizeBaseUrl(value: string) {
 }
 
 function getApiBaseUrl() {
-  if (typeof API_BASE_URL === 'string' && API_BASE_URL) {
-    return normalizeBaseUrl(API_BASE_URL);
-  }
-
   if (typeof window !== 'undefined') {
-    return '';
+    return API_BASE_URL ? normalizeBaseUrl(API_BASE_URL) : '';
   }
 
-  return 'http://localhost:8000';
+  return normalizeBaseUrl(getServerApiBaseUrl());
 }
 
 function normalizeFixturesPayload(payload: unknown): MatchFixture[] {

@@ -2,21 +2,17 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   trailingSlash: true, // Enforce trailing slashes on all routes
-  
+  poweredByHeader: false,
+
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'ekstraklasa-backend.s3.amazonaws.com',
-        port: '',
-        pathname: '/**',
-      },
-    ],
+    // Bez optymalizatora obrazów Next.js: media (zdjęcia, karty, loga) serwuje reverse proxy prosto z dysku.
+    // Mniej powierzchni ataku (sharp/libvips), brak cache na dysku (kontener ma system plików tylko do odczytu).
+    unoptimized: true,
   },
-  
+
   // Dodajemy obsługę przekierowania żądań API w środowisku deweloperskim
   async rewrites() {
-    return process.env.NODE_ENV === 'development' ? 
+    return process.env.NODE_ENV === 'development' ?
       [
         {
           source: '/api/:path*/',
@@ -25,6 +21,10 @@ const nextConfig: NextConfig = {
         {
           source: '/api/:path*',
           destination: 'http://localhost:8000/api/:path*/',
+        },
+        {
+          source: '/media/:path*',
+          destination: 'http://localhost:8000/media/:path*',
         },
       ] : [];
   },
