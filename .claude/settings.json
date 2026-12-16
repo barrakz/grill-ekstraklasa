@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(./scripts/test-backend.sh)",
+      "Bash(./scripts/test-backend.sh *)",
+      "Bash(../scripts/test-backend.sh)",
+      "Bash(../scripts/test-backend.sh *)",
+      "Bash(.venv/bin/python manage.py makemigrations --check *)",
+      "Bash(.venv/bin/python manage.py check *)",
+      "Bash(.venv/bin/python manage.py showmigrations *)",
+      "Bash(.venv/bin/black --check *)",
+      "Bash(.venv/bin/isort --check-only *)",
+      "Bash(npm ci)",
+      "Bash(npm run lint)",
+      "Bash(npm run type-check)",
+      "Bash(npm run build)",
+      "Bash(npm run dev *)",
+      "Bash(npm audit *)",
+      "Bash(./test-build.sh)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(*import_players*)",
+      "Bash(*manage.py flush*)",
+      "Bash(*dropdb*)",
+      "Bash(*pg_restore*)",
+      "Bash(docker compose down -v*)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.dump)",
+      "Read(**/*.sql)",
+      "Read(**/*.sql.gz)",
+      "Read(backups/**)"
+    ]
+  }
+}
