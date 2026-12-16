@@ -1,0 +1,10 @@
+# Statusy meczów (live/finished/archived). Zamień KATALOG_APLIKACJI na katalog z docker-compose.prod.yml.
+[Unit]
+Description=Grill Ekstraklasa: update_fixture_statuses
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=KATALOG_APLIKACJI
+ExecStart=/usr/bin/docker compose -f docker-compose.prod.yml exec -T backend python manage.py update_fixture_statuses

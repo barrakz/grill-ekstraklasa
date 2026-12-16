@@ -1,0 +1,95 @@
+# Produkcja: db + backend + frontend, porty tylko na 127.0.0.1 (przed nimi reverse proxy z HTTPS).
+# Obrazy budowane w CI (GHCR); na serwerze: docker compose -f docker-compose.prod.yml pull && ... up -d
+# Zmienne: plik .env obok tego pliku (wzór: deploy/env.prod.example). Instrukcja: deploy/README.md.
+name: grill
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?ustaw POSTGRES_DB w .env}
+      POSTGRES_USER: ${POSTGRES_USER:?ustaw POSTGRES_USER w .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ustaw POSTGRES_PASSWORD w .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: ${DB_MEM_LIMIT:-512m}
+    cpus: ${DB_CPUS:-1.0}
+    pids_limit: 200
+
+  backend:
+    <<: *hardening
+    image: ${BACKEND_IMAGE:-ghcr.io/barrakz/grill-ekstraklasa-backend}:${IMAGE_TAG:-latest}
+    build: ./backend
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      MEDIA_ROOT: /data/media
+      INTERNAL_ALLOWED_HOSTS: backend,127.0.0.1,localhost
+      MIGRATE_ON_START: ${MIGRATE_ON_START:-1}
+    volumes:
+      # Katalog na hoście, żeby reverse proxy serwowało /media/ prosto z dysku (właściciel: uid 10001).
+      - ${MEDIA_DIR:?ustaw MEDIA_DIR w .env}:/data/media
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:?ustaw BACKEND_PORT w .env}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/clubs/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    mem_limit: ${BACKEND_MEM_LIMIT:-512m}
+    cpus: ${BACKEND_CPUS:-1.0}
+    pids_limit: 200
+
+  frontend:
+    <<: *hardening
+    image: ${FRONTEND_IMAGE:-ghcr.io/barrakz/grill-ekstraklasa-frontend}:${IMAGE_TAG:-latest}
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-}
+    environment:
+      # SSR i route handlers wołają Django po sieci kontenerów, z pominięciem reverse proxy.
+      API_INTERNAL_URL: http://backend:8000
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/cache:size=128m,uid=1000,gid=1000
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:?ustaw FRONTEND_PORT w .env}:3000"
+    depends_on:
+      - backend
+    mem_limit: ${FRONTEND_MEM_LIMIT:-512m}
+    cpus: ${FRONTEND_CPUS:-1.0}
+    pids_limit: 200
+
+volumes:
+  pgdata:

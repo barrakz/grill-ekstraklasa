@@ -1,29 +1,35 @@
-# 1. Bazowy obraz z Pythonem
-FROM python:3.11-slim
+# Obraz produkcyjny backendu: gunicorn, użytkownik bez roota, collectstatic w buildzie.
+# Bez sekretów: konfiguracja tylko ze zmiennych środowiskowych w czasie działania (env.example).
+FROM python:3.12-slim
 
-# 2. Doinstaluj narzędzia systemowe: psql, ping, kompilator itp.
-RUN apt-get update && apt-get install -y \
-    libpq-dev gcc \
-    postgresql-client iputils-ping \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    MEDIA_ROOT=/data/media \
+    STATIC_ROOT=/app/staticfiles
 
-# 3. Ustaw katalog roboczy
 WORKDIR /app
 
-# 4. Skopiuj requirements
 COPY requirements.txt ./
+RUN pip install -r requirements.txt
 
-# 5. Instaluj zależności Pythona
-RUN pip install --no-cache-dir -r requirements.txt
-
-# 6. Skopiuj cały projekt
 COPY . .
 
-# 7. Dodaj uprawnienia do skryptu oczekiwania na bazę danych
-COPY wait-for-postgres.sh /wait-for-postgres.sh
-RUN chmod +x /wait-for-postgres.sh
+# Wartości tylko na czas collectstatic (nic się nie łączy z bazą).
+RUN SECRET_KEY=collectstatic-only DB_NAME=x DB_USER=x DB_PASSWORD=x DB_HOST=x \
+    python manage.py collectstatic --noinput \
+ && useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin app \
+ && mkdir -p /data/media && chown app:app /data/media \
+ && chmod +x docker-entrypoint.sh
 
-# 8. Expose i CMD
+USER app
 EXPOSE 8000
-CMD ["/wait-for-postgres.sh", "db", "python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+ENTRYPOINT ["./docker-entrypoint.sh"]
+# keep-alive > 4 s (domyślny keep-alive klienta fetch w Node), inaczej SSR łapie ECONNRESET.
+CMD ["gunicorn", "grill_ekstraklasa.wsgi:application", \
+     "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", \
+     "--timeout", "30", "--keep-alive", "10", "--worker-tmp-dir", "/tmp", \
+     "--no-control-socket", \
+     "--access-logfile", "-"]

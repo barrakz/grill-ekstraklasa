@@ -1,3 +1,4 @@
+# Tylko dev: backend (runserver z kodem z dysku) + Postgres. Produkcja: docker-compose.prod.yml.
 services:
   web:
     build:
@@ -6,24 +7,36 @@ services:
     container_name: grill-backend
     env_file:
       - ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      MIGRATE_ON_START: "1"
+      MEDIA_ROOT: /app/media
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    user: root
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   db:
-    image: postgres:15
+    image: postgres:16-alpine
     container_name: grill-postgres
     volumes:
-      - postgres_data:/var/lib/postgresql/data/
+      - postgres16_data:/var/lib/postgresql/data/
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
       - POSTGRES_DB=grill_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d grill_db"]
+      interval: 3s
+      retries: 20
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
 
 volumes:
-  postgres_data:
+  postgres16_data:

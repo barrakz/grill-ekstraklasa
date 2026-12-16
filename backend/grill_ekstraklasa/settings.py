@@ -25,6 +25,8 @@ SECRET_KEY = config("SECRET_KEY")
 DEBUG = config("DEBUG", default=False, cast=bool)
 
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+# Nazwy, pod którymi backend widzą inne kontenery i healthcheck (np. backend,127.0.0.1) — ustawia compose.
+ALLOWED_HOSTS += config("INTERNAL_ALLOWED_HOSTS", default="", cast=Csv())
 
 # Wyłączamy wymuszanie slasha na końcu URL
 APPEND_SLASH = False

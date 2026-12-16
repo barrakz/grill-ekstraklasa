@@ -1,8 +1,15 @@
+.venv/
+venv/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
-venv/
 .env
-staticfiles/
+.env.*
 media/
+staticfiles/
+photos/
+logs/
+.mypy_cache/
+.pytest_cache/
+CLAUDE.md

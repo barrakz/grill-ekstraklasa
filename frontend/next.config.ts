@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   trailingSlash: true, // Enforce trailing slashes on all routes
   poweredByHeader: false,
+  output: "standalone", // obraz Dockera: serwer z .next/standalone, bez pełnych node_modules
+
+  experimental: {
+    // Cache ISR tylko w pamięci: kontener ma system plików tylko do odczytu (zapisywalny jest jedynie tmpfs .next/cache).
+    isrFlushToDisk: false,
+  },
 
   images: {
     // Bez optymalizatora obrazów Next.js: media (zdjęcia, karty, loga) serwuje reverse proxy prosto z dysku.

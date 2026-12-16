@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+tsconfig.tsbuildinfo
+.env
+.env.*
+Dockerfile
+CLAUDE.md
+README.md
+src/app/examples/

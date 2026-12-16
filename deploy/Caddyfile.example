@@ -1,0 +1,27 @@
+# Przykładowa strona Caddy dla Grill Ekstraklasa (HTTPS automatycznie).
+# Zmienne: SITE_ADDRESS (domena), BACKEND_PORT, FRONTEND_PORT, MEDIA_DIR (absolutna ścieżka) — jak w .env.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	@backend path /api/* /admin/* /static/* /sitemap.xml
+	handle @backend {
+		reverse_proxy 127.0.0.1:{$BACKEND_PORT}
+	}
+
+	handle_path /media/* {
+		root * {$MEDIA_DIR}
+		header Cache-Control "public, max-age=604800"
+		file_server
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:{$FRONTEND_PORT}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
