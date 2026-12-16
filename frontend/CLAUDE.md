@@ -21,7 +21,9 @@ Testów jednostkowych frontendu nie ma — weryfikacja to lint + typy + build, a
   `mecze/` + `mecze/[slug]` (ocenianie składu meczu), `about/`, `contact/`.
 - `app/components/` — komponenty (podkatalogi: `player/`, `players/`, `comments/`, `form/`, `common/`).
 - `app/services/` — wywołania API (`players-service.ts`, `matches-service.ts`); `app/hooks/` — `useAuth`, `useApi` itd.
-- `app/types/` — typy odpowiedzi API; `app/config.ts` — `API_BASE_URL` z `NEXT_PUBLIC_API_URL`.
+- `app/types/` — typy odpowiedzi API; `app/config.ts` — `API_BASE_URL` (przeglądarka, domyślnie względne `/api`),
+  `getServerApiBaseUrl()` (SSR/route handlers: `API_INTERNAL_URL` w czasie działania), `SITE_URL` (kanoniczne URL-e).
+- `app/robots.ts` — robots.txt z `SITE_URL`.
 - `app/api/*` — route handlers (proxy do Django dla kilku sekcji strony głównej).
 - `middleware.ts` — przekierowanie starych URL-i `/players/<id>` na slug.
 - `app/examples/` — martwy przykład refaktoru, nie importować.
@@ -38,6 +40,9 @@ Testów jednostkowych frontendu nie ma — weryfikacja to lint + typy + build, a
 - Auth: token DRF trzymany w `localStorage` (`useAuth`), wysyłany jako `Authorization: Token ...`.
 - W dev route handlers z `app/api/*` mają pierwszeństwo przed rewrites; w produkcji reverse proxy kieruje `/api/*`
   do Django, więc te same ścieżki obsługuje backend (`core/urls.py`). Zmieniając jedną stronę, sprawdź drugą.
-- `next.config.ts` → `images.remotePatterns` wskazuje stary bucket S3 — do zmiany razem z przenosinami mediów.
-- `npm audit --omit=dev` pokazuje krytyczne podatności w `next` — aktualizacja przed publicznym startem jest obowiązkowa.
+- Serwerowe `fetch` do API tylko przez `getServerApiBaseUrl()` — `NEXT_PUBLIC_*` są wkompilowane w build z CI.
+- Obraz Dockera: `output: "standalone"`, system plików tylko do odczytu (zapis tylko tmpfs `.next/cache`),
+  `isrFlushToDisk: false`, optymalizator obrazów wyłączony (`images.unoptimized`).
+- Next 15.5 pinuje podatne `postcss`/`sharp` — wymuszone łatane wersje przez `overrides` w `package.json`;
+  przy podbijaniu `next` sprawdź, czy override nadal potrzebny (`npm audit --omit=dev`).
 - Port 3000 bywa zajęty lokalnie — w dev używaj `-p 3100`.

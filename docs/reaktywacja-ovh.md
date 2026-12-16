@@ -105,10 +105,27 @@ konfiguracja VPS i pierwsze wdrożenie ~pół dnia, aktualizacje bezpieczeństwa
 5. **Mobile UX** — większość ruchu po meczu jest z telefonu; przegląd na prawdziwym urządzeniu.
 6. **SEO długiego ogona:** strony „oceny piłkarzy po meczu X–Y”, „MVP N. kolejki”, sitemap z meczami.
 
-## 8. Decyzje do podjęcia
+## 8. Decyzje
 
-- Subdomena tymczasowa i termin przepięcia `grillekstraklasa.pl` (domena musi być nadal opłacona).
-- Postgres (rekomendacja: zostać — kod, testy i dumpy są pod Postgresa) vs SQLite.
-- Czy szukać starego dumpa i czy przywracać konta/komentarze.
-- Los panelu admina z Lovable/Supabase: przepiąć, czy przenieść potrzebne ekrany do Django admin.
-- Odpowiedzi AI pod komentarzami: zostawić (koszt API, moderacja), czy wyłączyć na start.
+Przyjęte 2026-12-16 (właściciel):
+- Domena `grillekstraklasa.pl` przepadła i jej nie odzyskujemy — strona startuje na subdomenie właściciela
+  (adres tylko w konfiguracji: `.env` na serwerze i zmienna repozytorium `SITE_URL`, nie w kodzie).
+- Starego dumpa nie szukamy — baza startuje od zera.
+- Postgres 16 w kontenerze.
+
+Przyjęte domyślnie (do zmiany przez właściciela):
+- Odpowiedzi AI pod komentarzami **wyłączone na start** (`AI_COMMENT_REPLIES_ENABLED=False`); kod przeniesiony
+  na `google-genai`, więc włączenie = flaga + klucz `GEMINI_API_KEY` (koszt API i moderacja do decyzji).
+- Panel admina: na start **Django admin** (`/admin/`); panel Lovable/Supabase nie jest potrzebny do startu.
+
+Otwarte:
+- Adres kontaktowy na stronie (`/contact`) wskazuje skrzynkę w utraconej domenie — podać nowy.
+- Polityka prywatności (RODO: konta z e-mailem) przed publicznym startem.
+
+## 9. Stan etapu 1 (kod gotowy na produkcję, 2026-12-16)
+
+- Next 15.5.31 / React 19.1.10 (audit produkcyjny: 0 podatności), Django 5.2 LTS, Python 3.12.
+- Konfiguracja z env, media na dysku (wolumen), static przez WhiteNoise, bez AWS.
+- Obrazy budowane w CI i publikowane w GHCR; `docker-compose.prod.yml` + `deploy/` (Caddyfile, env, timer,
+  instrukcja w `deploy/README.md`). Na serwerze tylko `pull` + `up -d`.
+- `import_players` nie kasuje zawodników (`is_active=False`), import idempotentny.

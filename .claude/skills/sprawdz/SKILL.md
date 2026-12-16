@@ -12,9 +12,9 @@ Zakres: `$ARGUMENTS` (puste = backend i frontend). Gdy zmiany dotyczą tylko jed
 
 ## Backend (z korzenia repo)
 
-1. Jeśli nie ma `backend/.venv`: `cd backend && uv venv -p 3.11 .venv && uv pip install -p .venv/bin/python -r requirements.txt "setuptools<81"`.
-2. `./scripts/test-backend.sh` — uruchamia Postgres 15 w Dockerze, testy, sprząta kontener (~1 min).
-3. Z `backend/`: `DB_NAME=x DB_USER=x DB_PASSWORD=x DB_HOST=127.0.0.1 DB_PORT=1 .venv/bin/python manage.py makemigrations --check --dry-run`
+1. Jeśli nie ma `backend/.venv`: `cd backend && uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -r requirements-dev.txt`.
+2. `./scripts/test-backend.sh` — uruchamia Postgres 16 w Dockerze, testy, sprząta kontener (~1 min).
+3. Z `backend/`: `DB_NAME=x DB_USER=x DB_PASSWORD=x DB_HOST=127.0.0.1 DB_PORT=1 SECRET_KEY=x .venv/bin/python manage.py makemigrations --check --dry-run`
    — nowa brakująca migracja (poza znaną `matches`/`Fixture.status`, patrz `backend/CLAUDE.md`) = błąd do naprawy.
 4. Dla zmienionych plików `.py`: `.venv/bin/black --check <pliki>` i `.venv/bin/isort --check-only <pliki>`.
 
