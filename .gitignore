@@ -36,3 +36,18 @@ logs/
 
 # Sensitive docs (local only)
 docs/
+
+# Env / sekrety (wzór zmiennych: backend/env.example)
+.env.*
+*.pem
+*.key
+
+# Dumpy baz (zawierają dane użytkowników)
+*.dump
+*.sql
+*.sql.gz
+backend/media/
+
+# Claude Code: pliki osobiste
+.claude/settings.local.json
+CLAUDE.local.md
